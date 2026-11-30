@@ -9,8 +9,8 @@ on:
       - "README.md"
       - "License.md"
       - ".gitignore"
-      - ".github/dependabot.yml"
-      - ".github/workflows/dependabot-auto-merge.yml"
+      # Workflow and dependency-bot edits do not change the binary.
+      - ".github/**"
 
 permissions:
   contents: write
