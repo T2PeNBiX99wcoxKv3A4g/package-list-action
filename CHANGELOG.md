@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.2](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/compare/v0.1.1..v0.1.2) - 2026-11-30
+
+### ⚙️ Miscellaneous Tasks
+
+- Drop the upstream CLA assistant - ([2b21b7c](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/2b21b7c02380a1fbc642d494dc5bdf94b843e996))
+- Clean up package builder formatting and syntax - ([dd8a37d](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/dd8a37dcd5f848d14e16545f11646834c889a371))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([7fd3e93](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/7fd3e9376ebc6baee9bc442e50143a0cf44bcc55))
+
+
 ## [0.1.1](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/compare/v0.1.0..v0.1.1) - 2026-11-30
 
 ### 🐛 Bug Fixes
