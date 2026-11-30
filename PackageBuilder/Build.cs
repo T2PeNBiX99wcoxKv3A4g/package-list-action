@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -36,6 +37,8 @@ namespace VRC.PackageManagement.Automation
         const string PackageManifestFilename = "package.json";
         const string WebPageIndexFilename = "index.html";
         const string VRCAgent = "VCCBootstrap/1.0";
+        const int DownloadAttempts = 4;
+        const int DownloadRetryBaseSeconds = 3;
         const string PackageListingPublishFilename = "index.json";
         const string WebPageAppFilename = "app.js";
 
@@ -155,10 +158,18 @@ namespace VRC.PackageManagement.Automation
                 
                 // Get existing RepoList URLs or create empty one, so we can skip existing packages
                 var currentRepoListString = IsServerBuild ? await GetAuthenticatedString(CurrentListingUrl) : null;
+                // GetAll() returns the internal list that is only filled by the Versions setter, and
+                // the deserializer fills the existing dictionary in place instead of calling it, so
+                // read the versions directly. Otherwise every run re-hashes every published zip.
                 var currentPackageUrls = currentRepoListString == null
                     ? new List<string>()
-                    : JsonConvert.DeserializeObject<VRCRepoList>(currentRepoListString, JsonReadOptions).GetAll()
-                        .Select(package => package.Url).ToList();
+                    : JsonConvert.DeserializeObject<VRCRepoList>(currentRepoListString, JsonReadOptions)
+                        .GetAllWithVersions().Values
+                        .SelectMany(versionList => versionList.Versions.Values)
+                        .Select(package => package.Url)
+                        .Where(url => !string.IsNullOrEmpty(url))
+                        .ToList();
+                Serilog.Log.Information($"Current listing already publishes {currentPackageUrls.Count} zip files, those will be skipped.");
 
                 // Make collection for constructed packages
                 var packages = new List<VRCPackageManifest>();
@@ -362,13 +373,8 @@ namespace VRC.PackageManagement.Automation
 
         async Task<VRCPackageManifest> HashZipAndReturnManifest(string url)
         {
-            using (var response = await Http.GetAsync(url))
+            using (var response = await GetZipResponse(url))
             {
-                if (!response.IsSuccessStatusCode)
-                {
-                    Assert.Fail($"Could not find valid zip file at {url}");
-                }
-
                 // Get manifest or return null
                 var bytes = await response.Content.ReadAsByteArrayAsync();
                 var manifestBytes = GetFileFromZip(bytes, PackageManifestFilename);
@@ -382,6 +388,59 @@ namespace VRC.PackageManagement.Automation
                 manifest.url = url;
                 return manifest;
             }
+        }
+
+        // Release assets are rate limited per IP for anonymous requests, and a listing build
+        // touches hundreds of them, so download with the token and retry the transient answers
+        // instead of failing the whole listing on one bad response.
+        async Task<HttpResponseMessage> GetZipResponse(string url)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                var response = await GetAuthenticatedResponse(url);
+                if (response.IsSuccessStatusCode) return response;
+
+                var status = $"{(int)response.StatusCode} {response.ReasonPhrase}";
+                bool retryable = IsTransientStatusCode(response.StatusCode) ||
+                                 (response.StatusCode == HttpStatusCode.Forbidden && IsRateLimited(response));
+                response.Dispose();
+
+                if (!retryable || attempt >= DownloadAttempts)
+                {
+                    Assert.Fail($"Could not download {url} ({status}) after {attempt} attempt(s)");
+                }
+
+                var delay = TimeSpan.FromSeconds(DownloadRetryBaseSeconds * Math.Pow(3, attempt - 1));
+                Serilog.Log.Warning($"Download of {url} returned {status}, retrying in {delay.TotalSeconds:0}s (attempt {attempt}/{DownloadAttempts}).");
+                await Task.Delay(delay);
+            }
+        }
+
+        static bool IsTransientStatusCode(HttpStatusCode statusCode)
+        {
+            switch (statusCode)
+            {
+                case HttpStatusCode.RequestTimeout:
+                case HttpStatusCode.TooManyRequests:
+                case HttpStatusCode.InternalServerError:
+                case HttpStatusCode.BadGateway:
+                case HttpStatusCode.ServiceUnavailable:
+                case HttpStatusCode.GatewayTimeout:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        static bool IsRateLimited(HttpResponseMessage response)
+        {
+            if (response.Headers.RetryAfter != null) return true;
+            if (response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining))
+            {
+                return remaining.Any(value => value == "0");
+            }
+
+            return false;
         }
         
         static byte[] GetFileFromZip(byte[] bytes, string fileName)
