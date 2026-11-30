@@ -127,10 +127,10 @@ namespace VRC.PackageManagement.Automation
             {
                 ListingSource listSource;
                 
-                if (!FileSystemTasks.FileExists(PackageListingSourcePath))
+                if (!File.Exists(PackageListingSourcePath))
                 {
                     AbsolutePath packagePath = RootDirectory.Parent / "Packages"  / CurrentPackageName  / PackageManifestFilename;
-                    if (!FileSystemTasks.FileExists(packagePath))
+                    if (!File.Exists(packagePath))
                     {
                         Serilog.Log.Error($"Could not find Listing Source at {PackageListingSourcePath} or Package Manifest at {packagePath}, you need at least one of them.");
                         return;
@@ -239,7 +239,7 @@ namespace VRC.PackageManagement.Automation
                 // Server builds write into the source directory itself
                 // So we dont need to clear it out
                 if (!IsServerBuild) {
-                    FileSystemTasks.EnsureCleanDirectory(ListPublishDirectory);
+                    EnsureCleanDirectory(ListPublishDirectory);
                 }
 
                 string savePath = ListPublishDirectory / PackageListingPublishFilename;
@@ -306,7 +306,7 @@ namespace VRC.PackageManagement.Automation
                 File.WriteAllText(indexAppWritePath, appJsRendered);
 
                 if (!IsServerBuild) {
-                    FileSystemTasks.CopyDirectoryRecursively(WebPageSourcePath, ListPublishDirectory, DirectoryExistsPolicy.Merge, FileExistsPolicy.Skip);
+                    CopyNewFiles(WebPageSourcePath, ListPublishDirectory);
                 }
                 
                 Serilog.Log.Information($"Saved Listing to {savePath}.");
@@ -558,6 +558,31 @@ namespace VRC.PackageManagement.Automation
             return false;
         }
         
+        static void EnsureCleanDirectory(AbsolutePath path)
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+
+            Directory.CreateDirectory(path);
+        }
+
+        // Copies the files the target does not have yet, which is the merge/skip behaviour the
+        // listing used to get from Nuke's FileSystemTasks (removed in newer Nuke versions).
+        static void CopyNewFiles(AbsolutePath source, AbsolutePath target)
+        {
+            Directory.CreateDirectory(target);
+            foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                var destination = Path.Combine(target, Path.GetRelativePath(source, file));
+                if (File.Exists(destination)) continue;
+
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(file, destination);
+            }
+        }
+
         static byte[] GetFileFromZip(byte[] bytes, string fileName)
         {
             byte[] ret = null;

@@ -65,5 +65,13 @@ else {
 
 Write-Output "Microsoft (R) .NET Core SDK version $(& $env:DOTNET_EXE --version)"
 
+# The project targets several frameworks; run the newest one the installed SDKs provide
+$Framework = 'net6.0'
+$Sdks = & $env:DOTNET_EXE --list-sdks
+if ($Sdks -match '(?m)^11\.') { $Framework = 'net11.0' }
+elseif ($Sdks -match '(?m)^10\.') { $Framework = 'net10.0' }
+elseif ($Sdks -match '(?m)^8\.') { $Framework = 'net8.0' }
+Write-Output "Using Framework $Framework"
+
 ExecSafe { & $env:DOTNET_EXE build $BuildProjectFile /nodeReuse:false /p:UseSharedCompilation=false -nologo -clp:NoSummary --verbosity quiet }
-ExecSafe { & $env:DOTNET_EXE run --project $BuildProjectFile --no-build -- $BuildArguments }
+ExecSafe { & $env:DOTNET_EXE run --project $BuildProjectFile --no-build --framework $Framework -- $BuildArguments }
