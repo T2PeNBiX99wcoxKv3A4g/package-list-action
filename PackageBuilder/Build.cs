@@ -446,21 +446,19 @@ public class Build
 
     async Task<VrcPackageManifest> HashZipAndReturnManifest(string url)
     {
-        using (var response = await GetZipResponse(url))
-        {
-            // Get manifest or return null
-            var bytes = await response.Content.ReadAsByteArrayAsync();
-            var manifestBytes = GetFileFromZip(bytes, PackageManifestFilename);
-            if (manifestBytes == null) return null;
+        using var response = await GetZipResponse(url);
+        // Get manifest or return null
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        var manifestBytes = GetFileFromZip(bytes, PackageManifestFilename);
+        if (manifestBytes == null) return null;
 
-            var manifestString = Encoding.UTF8.GetString(manifestBytes);
-            var manifest = VrcPackageManifest.FromJson(manifestString);
-            var hash = GetHashForBytes(bytes);
-            manifest.zipSHA256 = hash; // putting the hash in here for now
-            // Point manifest towards release
-            manifest.url = url;
-            return manifest;
-        }
+        var manifestString = Encoding.UTF8.GetString(manifestBytes);
+        var manifest = VrcPackageManifest.FromJson(manifestString);
+        var hash = GetHashForBytes(bytes);
+        manifest.zipSHA256 = hash; // putting the hash in here for now
+        // Point manifest towards release
+        manifest.url = url;
+        return manifest;
     }
 
     // Release assets are rate limited per IP for anonymous requests, and a listing build
@@ -555,24 +553,22 @@ public class Build
 
     static string GetHashForBytes(byte[] bytes)
     {
-        using (var hash = SHA256.Create())
-            return string.Concat(hash
-                .ComputeHash(bytes)
-                .Select(item => item.ToString("x2")));
+        using var hash = SHA256.Create();
+        return string.Concat(hash
+            .ComputeHash(bytes)
+            .Select(item => item.ToString("x2")));
     }
 
     async Task<HttpResponseMessage> GetAuthenticatedResponse(string url)
     {
-        using (var requestMessage =
-               new HttpRequestMessage(HttpMethod.Get, url))
-        {
-            requestMessage.Headers.Accept.ParseAdd("application/octet-stream");
-            if (IsServerBuild)
-                requestMessage.Headers.Authorization =
-                    new("Bearer", _settings.GitHubToken);
+        using var requestMessage =
+            new HttpRequestMessage(HttpMethod.Get, url);
+        requestMessage.Headers.Accept.ParseAdd("application/octet-stream");
+        if (IsServerBuild)
+            requestMessage.Headers.Authorization =
+                new("Bearer", _settings.GitHubToken);
 
-            return await Http.SendAsync(requestMessage);
-        }
+        return await Http.SendAsync(requestMessage);
     }
 
     async Task<string> GetAuthenticatedString(string url)
