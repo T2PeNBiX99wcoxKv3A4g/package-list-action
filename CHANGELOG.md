@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.3](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/compare/v0.1.2..v0.1.3) - 2026-11-30
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([3e28284](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/3e28284efe8df2d25a75992b1e630bfd0e88274f))
+
+### Build
+
+- Keep the caller's working directory in the wrappers - ([135b4e7](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/135b4e737a86dfc6492c7a5c592fd62dc1e9d4b5))
+
+
 ## [0.1.2](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/compare/v0.1.1..v0.1.2) - 2026-11-30
 
 ### ⚙️ Miscellaneous Tasks
