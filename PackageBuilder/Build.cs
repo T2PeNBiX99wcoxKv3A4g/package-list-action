@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using ICSharpCode.SharpZipLib.Zip;
 using Newtonsoft.Json;
 using Octokit;
-using Scriban;
 using Serilog;
 using VRC.PackageManagement.Automation.Multi;
 using VRC.PackageManagement.Automation.Vpm;
@@ -25,21 +24,13 @@ namespace VRC.PackageManagement.Automation;
 public class Build
 {
     const string PackageManifestFilename = "package.json";
-    const string WebPageIndexFilename = "index.html";
     const string VRCAgent = "VCCBootstrap/1.0";
     const int DownloadAttempts = 4;
     const int DownloadRetryBaseSeconds = 3;
     const string PackageListingPublishFilename = "index.json";
-    const string WebPageAppFilename = "app.js";
+    const string PackageListingSiteFilename = "site.json";
 
     static HttpClient _http;
-
-    // https://www.newtonsoft.com/json/help/html/T_Newtonsoft_Json_JsonSerializerSettings.htm
-    static readonly JsonSerializerSettings JsonWriteOptions = new()
-    {
-        NullValueHandling = NullValueHandling.Ignore,
-        Formatting = Formatting.Indented
-    };
 
     static readonly JsonSerializerSettings JsonReadOptions = new()
     {
@@ -60,7 +51,6 @@ public class Build
     string RootDirectory => _settings.RootDirectory;
     string LocalTestPackagesPath => Path.Combine(_settings.RootDirectoryParent, "template-package", "Packages");
     string PackageListingSourcePath => Path.Combine(PackageListingSourceFolder, PackageListingSourceFilename);
-    string WebPageSourcePath => Path.Combine(PackageListingSourceFolder, "Website");
 
     GitHubClient _client;
 
@@ -174,88 +164,55 @@ public class Build
             string savePath = Path.Combine(ListPublishDirectory, PackageListingPublishFilename);
             repoList.Save(savePath);
 
-            var indexReadPath = Path.Combine(WebPageSourcePath, WebPageIndexFilename);
-            var appReadPath = Path.Combine(WebPageSourcePath, WebPageAppFilename);
-            var indexWritePath = Path.Combine(ListPublishDirectory, WebPageIndexFilename);
-            var indexAppWritePath = Path.Combine(ListPublishDirectory, WebPageAppFilename);
-
-            var indexTemplateContent = File.ReadAllText(indexReadPath);
-
-            var listingInfo = new
-            {
-                Name = listSource.name,
-                Url = listSource.url,
-                Description = listSource.description,
-                InfoLink = new
-                {
-                    Text = listSource.infoLink?.text,
-                    Url = listSource.infoLink?.url
-                },
-                Author = new
-                {
-                    Name = listSource.author.name,
-                    Url = listSource.author.url,
-                    Email = listSource.author.email
-                },
-                BannerImage = !string.IsNullOrEmpty(listSource.bannerUrl),
-                BannerImageUrl = listSource.bannerUrl
-            };
-
-            Log.Information($"Made listingInfo {JsonConvert.SerializeObject(listingInfo, JsonWriteOptions)}");
-
             var latestPackages = packages.OrderByDescending(p => VpmVersion.ParseOrLowest(p.Version))
                 .DistinctBy(p => p.Id)
                 .ToList();
             // Newest known manifest per package id, used to walk dependencies for the type shown on the site
             var latestById = latestPackages.ToDictionary(p => p.Id);
-            Log.Information($"LatestPackages: {JsonConvert.SerializeObject(latestPackages, JsonWriteOptions)}");
-            var formattedPackages = latestPackages.ConvertAll(p => new
+
+            var site = new SiteListing
             {
-                Name = p.Id,
-                Author = new
+                listing = new SiteListingInfo
                 {
-                    Name = p.author?.name,
-                    Url = p.author?.url
+                    name = listSource.name,
+                    url = listSource.url,
+                    description = listSource.description,
+                    infoLink = listSource.infoLink == null
+                        ? null
+                        : new SiteLink { text = listSource.infoLink.text, url = listSource.infoLink.url },
+                    author = listSource.author == null
+                        ? null
+                        : new SiteListingAuthor
+                        {
+                            name = listSource.author.name,
+                            url = listSource.author.url,
+                            email = listSource.author.email
+                        },
+                    bannerImage = !string.IsNullOrEmpty(listSource.bannerUrl),
+                    bannerImageUrl = listSource.bannerUrl
                 },
-                ZipUrl = p.url,
-                License = p.license,
-                LicenseUrl = p.licensesUrl,
-                Keywords = p.keywords,
-                Type = GetPackageType(p, latestById),
-                p.Description,
-                DisplayName = p.Title,
-                p.Version,
-                Dependencies = p.VPMDependencies.Select(dep => new
-                    {
-                        Name = dep.Key,
-                        Version = dep.Value
-                    }
-                ).ToList()
-            });
-
-            var rendered = Template.Parse(indexTemplateContent).Render(
-                new
+                packages = latestPackages.ToDictionary(p => p.Id, p => new SitePackage
                 {
-                    listingInfo,
-                    packages = formattedPackages
-                }, member => member.Name
-            );
+                    name = p.Id,
+                    displayName = p.Title,
+                    description = p.Description,
+                    version = p.Version,
+                    type = GetPackageType(p, latestById),
+                    zipUrl = p.url,
+                    author = p.author == null
+                        ? null
+                        : new SitePackageAuthor { name = p.author.name, url = p.author.url },
+                    dependencies = p.VPMDependencies,
+                    keywords = p.keywords,
+                    license = p.license,
+                    licensesUrl = p.licensesUrl
+                })
+            };
 
-            File.WriteAllText(indexWritePath, rendered);
+            var sitePath = Path.Combine(ListPublishDirectory, PackageListingSiteFilename);
+            site.Save(sitePath);
 
-            var appJsRendered = Template.Parse(File.ReadAllText(appReadPath)).Render(
-                new
-                {
-                    listingInfo,
-                    packages = formattedPackages
-                }, member => member.Name
-            );
-            File.WriteAllText(indexAppWritePath, appJsRendered);
-
-            if (!IsServerBuild)
-                CopyNewFiles(WebPageSourcePath, ListPublishDirectory);
-
-            Log.Information($"Saved Listing to {savePath}.");
+            Log.Information($"Saved Listing to {savePath} and site data to {sitePath}.");
     }
 
     GitHubClient Client

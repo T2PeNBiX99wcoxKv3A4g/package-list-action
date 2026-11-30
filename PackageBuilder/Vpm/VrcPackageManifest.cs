@@ -13,63 +13,63 @@ public class VrcPackageManifest
     public const string AvatarDependency = "com.vrchat.avatars";
     public const string WorldDependency = "com.vrchat.worlds";
 
-    [JsonProperty("name", Order = 1)]
+    [JsonProperty(nameof(name), Order = 1)]
     public string name { get; set; }
 
-    [JsonProperty("displayName", Order = 2)]
+    [JsonProperty(nameof(displayName), Order = 2)]
     public string displayName { get; set; }
 
-    [JsonProperty("version", Order = 3)]
+    [JsonProperty(nameof(version), Order = 3)]
     public string version { get; set; }
 
-    [JsonProperty("unity", Order = 4)]
+    [JsonProperty(nameof(unity), Order = 4)]
     public string unity { get; set; }
 
-    [JsonProperty("description", Order = 5)]
+    [JsonProperty(nameof(description), Order = 5)]
     public string description { get; set; }
 
     // Null means "the package did not declare it", an empty dictionary means it declared
     // an empty one; the published listings keep that difference.
-    [JsonProperty("dependencies", Order = 6)]
+    [JsonProperty(nameof(dependencies), Order = 6)]
     public Dictionary<string, string> dependencies { get; set; }
 
-    [JsonProperty("gitDependencies", Order = 7)]
+    [JsonProperty(nameof(gitDependencies), Order = 7)]
     public Dictionary<string, string> gitDependencies { get; set; } = new();
 
-    [JsonProperty("vpmDependencies", Order = 8)]
+    [JsonProperty(nameof(vpmDependencies), Order = 8)]
     public Dictionary<string, string> vpmDependencies { get; set; } = new();
 
-    [JsonProperty("changelogUrl", Order = 9)]
+    [JsonProperty(nameof(changelogUrl), Order = 9)]
     public string changelogUrl { get; set; }
 
-    [JsonProperty("author", Order = 10)]
+    [JsonProperty(nameof(author), Order = 10)]
     public VrcPackageAuthor author { get; set; }
 
-    [JsonProperty("documentationUrl", Order = 11)]
+    [JsonProperty(nameof(documentationUrl), Order = 11)]
     public string documentationUrl { get; set; }
 
-    [JsonProperty("keywords", Order = 12)]
+    [JsonProperty(nameof(keywords), Order = 12)]
     public List<string> keywords { get; set; }
 
-    [JsonProperty("license", Order = 13)]
+    [JsonProperty(nameof(license), Order = 13)]
     public string license { get; set; }
 
-    [JsonProperty("licensesUrl", Order = 14)]
+    [JsonProperty(nameof(licensesUrl), Order = 14)]
     public string licensesUrl { get; set; }
 
-    [JsonProperty("zipSHA256", Order = 15)]
+    [JsonProperty(nameof(zipSHA256), Order = 15)]
     public string zipSHA256 { get; set; }
 
-    [JsonProperty("url", Order = 16)]
+    [JsonProperty(nameof(url), Order = 16)]
     public string url { get; set; }
 
-    [JsonProperty("legacyFolders", Order = 17)]
+    [JsonProperty(nameof(legacyFolders), Order = 17)]
     public Dictionary<string, string> legacyFolders { get; set; } = new();
 
-    [JsonProperty("legacyFiles", Order = 18)]
+    [JsonProperty(nameof(legacyFiles), Order = 18)]
     public Dictionary<string, string> legacyFiles { get; set; } = new();
 
-    [JsonProperty("legacyPackages", Order = 19)]
+    [JsonProperty(nameof(legacyPackages), Order = 19)]
     public List<string> legacyPackages { get; set; }
 
     [JsonIgnore]
@@ -93,13 +93,13 @@ public class VrcPackageManifest
 
 public class VrcPackageAuthor
 {
-    [JsonProperty("name", Order = 1)]
+    [JsonProperty(nameof(name), Order = 1)]
     public string name { get; set; }
 
-    [JsonProperty("email", Order = 2)]
+    [JsonProperty(nameof(email), Order = 2)]
     public string email { get; set; }
 
-    [JsonProperty("url", Order = 3)]
+    [JsonProperty(nameof(url), Order = 3)]
     public string url { get; set; }
 }
 

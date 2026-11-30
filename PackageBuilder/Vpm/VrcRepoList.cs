@@ -11,19 +11,19 @@ namespace VRC.PackageManagement.Automation.Vpm;
 /// </summary>
 public class VrcRepoList
 {
-    [JsonProperty("name", Order = 1)]
+    [JsonProperty(nameof(name), Order = 1)]
     public string name { get; set; }
 
-    [JsonProperty("author", Order = 2)]
+    [JsonProperty(nameof(author), Order = 2)]
     public string author { get; set; }
 
-    [JsonProperty("url", Order = 3)]
+    [JsonProperty(nameof(url), Order = 3)]
     public string url { get; set; }
 
-    [JsonProperty("id", Order = 4)]
+    [JsonProperty(nameof(id), Order = 4)]
     public string id { get; set; }
 
-    [JsonProperty("packages", Order = 5)]
+    [JsonProperty(nameof(packages), Order = 5)]
     public Dictionary<string, VrcPackageVersionList> packages { get; set; } = new();
 
     [JsonIgnore]
@@ -63,6 +63,6 @@ public class VrcRepoList
 
 public class VrcPackageVersionList
 {
-    [JsonProperty("versions")]
+    [JsonProperty(nameof(versions))]
     public Dictionary<string, VrcPackageManifest> versions { get; set; } = new();
 }
