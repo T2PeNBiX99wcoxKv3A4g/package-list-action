@@ -26,10 +26,10 @@ namespace VRC.PackageManagement.Automation
     [GitHubActions(
         "GHTest",
         GitHubActionsImage.UbuntuLatest,
-        On = new[] { GitHubActionsTrigger.WorkflowDispatch, GitHubActionsTrigger.Push },
+        On = [GitHubActionsTrigger.WorkflowDispatch, GitHubActionsTrigger.Push],
         EnableGitHubToken = true,
         AutoGenerate = false,
-        InvokedTargets = new[] { nameof(BuildRepoListing) })]
+        InvokedTargets = [nameof(BuildRepoListing)])]
     partial class Build : NukeBuild
     {
         public static int Main() => Execute<Build>(x => x.BuildRepoListing);
@@ -114,10 +114,10 @@ namespace VRC.PackageManagement.Automation
                 url = CurrentListingUrl,
                 description = $"Listing for {manifest.displayName}",
                 bannerUrl = "banner.png",
-                githubRepos = new List<string>()
-                {
+                githubRepos =
+                [
                     GitHubActions.Repository
-                }
+                ]
             };
             return result;
         }
@@ -326,7 +326,7 @@ namespace VRC.PackageManagement.Automation
                 }
 
                 if (!packagesByRepository.TryGetValue(package.source, out var packageInfos))
-                    packagesByRepository.Add(package.source, packageInfos = new List<(string id, VpmPackageInfo info)>());
+                    packagesByRepository.Add(package.source, packageInfos = []);
                 packageInfos.Add((packageId, package));
             }
 
