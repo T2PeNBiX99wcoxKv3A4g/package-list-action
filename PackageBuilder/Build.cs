@@ -16,11 +16,9 @@ using Octokit;
 using Scriban;
 using Serilog;
 using VRC.PackageManagement.Automation.Multi;
-using VRC.PackageManagement.Core;
-using VRC.PackageManagement.Core.Types.Packages;
+using VRC.PackageManagement.Automation.Vpm;
 using ProductHeaderValue = Octokit.ProductHeaderValue;
 using ListingSource = VRC.PackageManagement.Automation.Multi.ListingSource;
-using VPMVersion = VRC.PackageManagement.Core.Types.VPMVersion.Version;
 
 namespace VRC.PackageManagement.Automation;
 
@@ -47,22 +45,12 @@ class Build : NukeBuild
     static readonly JsonSerializerSettings JsonWriteOptions = new()
     {
         NullValueHandling = NullValueHandling.Ignore,
-        Formatting = Formatting.Indented,
-        Converters = new List<JsonConverter>
-        {
-            new PackageConverter(),
-            new VersionListConverter()
-        }
+        Formatting = Formatting.Indented
     };
 
     static readonly JsonSerializerSettings JsonReadOptions = new()
     {
-        NullValueHandling = NullValueHandling.Ignore,
-        Converters = new List<JsonConverter>
-        {
-            new PackageConverter(),
-            new VersionListConverter()
-        }
+        NullValueHandling = NullValueHandling.Ignore
     };
 
     [Parameter("PackageName")] string CurrentPackageName = "com.vrchat.demo-template";
@@ -117,8 +105,7 @@ class Build : NukeBuild
                 }
 
                 // Deserialize manifest from packagePath
-                var manifest =
-                    JsonConvert.DeserializeObject<VRCPackageManifest>(File.ReadAllText(packagePath), JsonReadOptions);
+                var manifest = VrcPackageManifest.FromJson(File.ReadAllText(packagePath));
                 listSource = MakeListingSourceFromManifest(manifest);
                 if (listSource == null)
                 {
@@ -142,26 +129,20 @@ class Build : NukeBuild
 
             // Get existing RepoList or create empty one, so we can reuse the packages it already lists
             var currentRepoListString = IsServerBuild ? await GetAuthenticatedString(CurrentListingUrl) : null;
-            // GetAll() returns the internal list that is only filled by the Versions setter, and
-            // the deserializer fills the existing dictionary in place instead of calling it, so
-            // read the versions directly. Otherwise every run re-hashes every published zip.
             var currentPackages = currentRepoListString == null
-                ? new()
-                : JsonConvert.DeserializeObject<VRCRepoList>(currentRepoListString, JsonReadOptions)
-                    .GetAllWithVersions().Values
-                    .SelectMany(versionList => versionList.Versions.Values)
-                    .OfType<VRCPackageManifest>()
-                    .Where(package => !string.IsNullOrEmpty(package.Url))
+                ? new List<VrcPackageManifest>()
+                : VrcRepoList.FromJson(currentRepoListString).AllPackages
+                    .Where(package => !string.IsNullOrEmpty(package.url))
                     .ToList();
             // Lookup used to carry published packages over instead of downloading them again
             var currentPackagesByUrl = currentPackages
-                .GroupBy(package => package.Url)
+                .GroupBy(package => package.url)
                 .ToDictionary(group => group.Key, group => group.First());
             Log.Information(
                 $"Current listing already publishes {currentPackagesByUrl.Count} zip files, those will be kept without downloading them again.");
 
             // Make collection for constructed packages
-            var packages = new List<VRCPackageManifest>();
+            var packages = new List<VrcPackageManifest>();
             var possibleReleaseUrls = new List<string>();
 
             // Add packages from listing source if included
@@ -205,13 +186,11 @@ class Build : NukeBuild
 
             // Copy listing-source.json to new Json Object
             Log.Information("All packages prepared, generating Listing.");
-            var repoList = new VRCRepoList(packages)
-            {
-                name = listSource.name,
-                id = listSource.id,
-                author = listSource.author.name,
-                url = listSource.url
-            };
+            var repoList = VrcRepoList.FromPackages(packages);
+            repoList.name = listSource.name;
+            repoList.id = listSource.id;
+            repoList.author = listSource.author?.name;
+            repoList.url = listSource.url;
 
             // Server builds write into the source directory itself
             // So we dont need to clear it out
@@ -250,8 +229,11 @@ class Build : NukeBuild
 
             Log.Information($"Made listingInfo {JsonConvert.SerializeObject(listingInfo, JsonWriteOptions)}");
 
-            var latestPackages = packages.OrderByDescending(p => new VPMVersion(p.Version, true)).DistinctBy(p => p.Id)
+            var latestPackages = packages.OrderByDescending(p => VpmVersion.ParseOrLowest(p.Version))
+                .DistinctBy(p => p.Id)
                 .ToList();
+            // Newest known manifest per package id, used to walk dependencies for the type shown on the site
+            var latestById = latestPackages.ToDictionary(p => p.Id);
             Log.Information($"LatestPackages: {JsonConvert.SerializeObject(latestPackages, JsonWriteOptions)}");
             var formattedPackages = latestPackages.ConvertAll(p => new
             {
@@ -265,7 +247,7 @@ class Build : NukeBuild
                 License = p.license,
                 LicenseUrl = p.licensesUrl,
                 Keywords = p.keywords,
-                Type = GetPackageType(p),
+                Type = GetPackageType(p, latestById),
                 p.Description,
                 DisplayName = p.Title,
                 p.Version,
@@ -336,7 +318,7 @@ class Build : NukeBuild
 
     public static int Main() => Execute<Build>(x => x.BuildRepoListing);
 
-    ListingSource MakeListingSourceFromManifest(VRCPackageManifest manifest)
+    ListingSource MakeListingSourceFromManifest(VrcPackageManifest manifest)
     {
         var result = new ListingSource
         {
@@ -364,7 +346,7 @@ class Build : NukeBuild
     }
 
     async Task LoadPackageInfo(Dictionary<string, VpmPackageInfo> listSourceVpmPackages,
-        List<VRCPackageManifest> packages)
+        List<VrcPackageManifest> packages)
     {
         var packagesByRepository = new Dictionary<string, List<(string id, VpmPackageInfo info)>>();
 
@@ -394,13 +376,9 @@ class Build : NukeBuild
     }
 
     HashSet<string> CollectKnownPackages(Dictionary<string, VpmPackageInfo> listSourceVpmPackages,
-        List<VRCPackageManifest> packages)
+        List<VrcPackageManifest> packages)
     {
         var packageIds = new HashSet<string>();
-
-        // packages in official / curated is known packages
-        packageIds.UnionWith(Repos.Official.GetAllWithVersions().Keys);
-        packageIds.UnionWith(Repos.Curated.GetAllWithVersions().Keys);
 
         // packages will be picked from other repositories are known packages
         packageIds.UnionWith(listSourceVpmPackages.Keys);
@@ -411,27 +389,27 @@ class Build : NukeBuild
         return packageIds;
     }
 
-    async Task<IEnumerable<VRCPackageManifest>> DownloadPackageManifestFromVpmRepository(string url,
+    async Task<IEnumerable<VrcPackageManifest>> DownloadPackageManifestFromVpmRepository(string url,
         List<(string id, VpmPackageInfo info)> packages, HashSet<string> knownPackages)
     {
         Log.Information($"Downloading from vpm repository {url}");
         var response = await Http.GetAsync(url);
         var jsonText = await response.Content.ReadAsStringAsync();
-        var repository = JsonConvert.DeserializeObject<VRCRepoList>(jsonText, Settings.JsonReadOptions);
+        var repository = VrcRepoList.FromJson(jsonText);
 
-        var result = new List<VRCPackageManifest>();
+        var result = new List<VrcPackageManifest>();
 
         foreach (var (packageId, packageInfo) in packages)
         {
-            if (!repository.Versions.TryGetValue(packageId, out var versions))
+            if (!repository.packages.TryGetValue(packageId, out var versions))
             {
                 Log.Warning($"{packageId} is not defined in {url}!");
                 continue;
             }
 
-            foreach (var (versionString, package) in versions.Versions)
+            foreach (var (versionString, manifest) in versions.versions)
             {
-                if (!VPMVersion.TryParse(versionString, out var version))
+                if (!VpmVersion.TryParse(versionString, out var version))
                 {
                     Log.Warning($"We found invalid version of {packageId} in {url}: {versionString}");
                     continue;
@@ -439,14 +417,6 @@ class Build : NukeBuild
 
                 if (!packageInfo.includePrerelease && version.IsPreRelease) continue;
                 // TODO: add option to specify include version range
-
-                // In Settings.JsonReadOptions, we have JsonConverter that deserializes IVRCPackage with VRCPackageManifest
-                // so this cast should not be failed.
-                if (package is not VRCPackageManifest manifest)
-                {
-                    Log.Error("logic failure: deserialized IVRCPackage is not VRCPackageManifest!");
-                    continue;
-                }
 
                 Log.Information($"Found {PackageName(manifest)} {manifest.Version}, adding to listing.");
                 result.Add(manifest);
@@ -463,7 +433,7 @@ class Build : NukeBuild
         return result;
     }
 
-    string PackageName(VRCPackageManifest manifest) =>
+    string PackageName(VrcPackageManifest manifest) =>
         string.IsNullOrEmpty(manifest.displayName) ? manifest.name : $"{manifest.name} ({manifest.displayName})";
 
     async Task<List<string>> GetReleaseZipUrlsFromGitHubRepo(string ownerSlashName)
@@ -503,19 +473,10 @@ class Build : NukeBuild
         return result;
     }
 
-    string GetPackageType(IVRCPackage p)
-    {
-        var result = "Any";
-        var manifest = p as VRCPackageManifest;
-        if (manifest == null) return result;
+    static string GetPackageType(VrcPackageManifest manifest,
+        IReadOnlyDictionary<string, VrcPackageManifest> latestById) => PackageTypes.Resolve(manifest, latestById);
 
-        if (manifest.ContainsAvatarDependencies()) result = "Avatar";
-        else if (manifest.ContainsWorldDependencies()) result = "World";
-
-        return result;
-    }
-
-    async Task<VRCPackageManifest> HashZipAndReturnManifest(string url)
+    async Task<VrcPackageManifest> HashZipAndReturnManifest(string url)
     {
         using (var response = await GetZipResponse(url))
         {
@@ -525,7 +486,7 @@ class Build : NukeBuild
             if (manifestBytes == null) return null;
 
             var manifestString = Encoding.UTF8.GetString(manifestBytes);
-            var manifest = VRCPackageManifest.FromJson(manifestString);
+            var manifest = VrcPackageManifest.FromJson(manifestString);
             var hash = GetHashForBytes(bytes);
             manifest.zipSHA256 = hash; // putting the hash in here for now
             // Point manifest towards release
