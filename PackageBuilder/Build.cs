@@ -372,7 +372,7 @@ namespace VRC.PackageManagement.Automation
 
                 foreach (var (versionString, package) in versions.Versions)
                 {
-                    if (!Version.TryParse(versionString, out var version))
+                    if (!VPMVersion.TryParse(versionString, out var version))
                     {
                         Serilog.Log.Warning($"We found invalid version of {packageId} in {url}: {versionString}");
                         continue;
