@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.1](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/compare/v0.1.0..v0.1.1) - 2026-11-30
+
+### 🐛 Bug Fixes
+
+- *(listing)* Read the zip entry exactly and drop unreachable code - ([4deda73](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/4deda730be9e759d334037ca1e5b977980343102))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([030ed7f](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/030ed7f4b76766b4b3a92851c96736cbd3861fb7))
+
+## New Contributors ❤️
+
+* @github-actions[bot] made their first contribution
+
 ## [0.1.0] - 2026-11-30
 
 ### ⛰️  Features
