@@ -7,9 +7,4 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-FRAMEWORK="net10.0"
-if dotnet --list-sdks | grep -q '^11\.'; then
-  FRAMEWORK="net11.0"
-fi
-
-exec dotnet run --project PackageBuilder/PackageBuilder.csproj --framework "$FRAMEWORK" -- "$@"
+exec dotnet run --project PackageBuilder/PackageBuilder.csproj -- "$@"

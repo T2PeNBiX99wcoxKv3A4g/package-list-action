@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore:
+      - "dependabot/**"
+    paths-ignore:
+      - "README.md"
+      - "License.md"
+      - ".gitignore"
+      - ".github/dependabot.yml"
+      - ".github/workflows/dependabot-auto-merge.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: T2PeNBiX99wcoxKv3A4g/Release-Workflows/.github/workflows/csharp_release.yml@main
+    with:
+      project_path: "PackageBuilder/PackageBuilder.csproj"
+      filename: "package-list-action"
+      dotnet_version: "11.0.x"
+      runtimes: '["linux-x64", "win-x64"]'
+      version_file_path: "PackageBuilder/PackageBuilder.csproj"
+      version_keyword: "Version"
+    secrets: inherit

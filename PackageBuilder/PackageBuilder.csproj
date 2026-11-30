@@ -2,8 +2,12 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <TargetFramework>net11.0</TargetFramework>
         <RootNamespace>VRC.PackageManagement.Automation</RootNamespace>
+        <!-- The published file is what the release workflows download and run. -->
+        <AssemblyName>package-list-action</AssemblyName>
+        <!-- Bumped by the release workflow; do not edit by hand. -->
+        <Version>0.0.0</Version>
         <Nullable>disable</Nullable>
         <ImplicitUsings>disable</ImplicitUsings>
     </PropertyGroup>
@@ -12,14 +16,14 @@
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4"/>
         <PackageReference Include="Octokit" Version="14.0.0"/>
         <PackageReference Include="SemanticVersioning" Version="3.0.0"/>
-        <PackageReference Include="Serilog" Version="4.4.1" />
+        <PackageReference Include="Serilog" Version="4.3.1"/>
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1"/>
         <PackageReference Include="SharpZipLib" Version="1.4.2"/>
     </ItemGroup>
 
     <!-- Release builds ship as a single ahead-of-time compiled file. Trimming is full: the
-         JSON serializer and the GitHub client resolve members at run time, so the types the
-         serializer maps are kept whole through TrimmerRootAssembly below. -->
+         JSON serializer and the GitHub client resolve members at run time, so the types they
+         map are kept whole through TrimmerRootAssembly below. -->
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <PublishSingleFile>true</PublishSingleFile>
         <SelfContained>true</SelfContained>
@@ -34,7 +38,7 @@
     <!-- Both assemblies hand their types to a reflection based serializer, so the trimmer has to
          keep them whole: otherwise the JSON properties disappear and the listing comes out empty. -->
     <ItemGroup>
-        <TrimmerRootAssembly Include="PackageBuilder"/>
+        <TrimmerRootAssembly Include="package-list-action"/>
         <TrimmerRootAssembly Include="Octokit"/>
     </ItemGroup>
 
