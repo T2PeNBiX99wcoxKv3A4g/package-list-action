@@ -27,7 +27,7 @@ public static class PackageTypes
         return Any;
     }
 
-    static HashSet<string> CollectDependencies(VrcPackageManifest manifest, IReadOnlyDictionary<string, VrcPackageManifest> latestById)
+    private static HashSet<string> CollectDependencies(VrcPackageManifest manifest, IReadOnlyDictionary<string, VrcPackageManifest> latestById)
     {
         var reachable = new HashSet<string>();
         var pending = new Queue<string>(manifest.VPMDependencies.Keys);

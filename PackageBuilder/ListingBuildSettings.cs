@@ -85,7 +85,7 @@ public class ListingBuildSettings
         };
     }
 
-    static bool IsRunningOnCi =>
+    private static bool IsRunningOnCi =>
         string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase);
 
     public static string Usage =>
