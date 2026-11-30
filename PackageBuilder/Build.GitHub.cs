@@ -10,6 +10,21 @@ namespace VRC.PackageManagement.Automation;
 
 public partial class Build
 {
+    private GitHubClient Client
+    {
+        get
+        {
+            if (_client == null)
+            {
+                _client = new(new ProductHeaderValue("VRChat-Package-Manager-Automation"));
+                if (IsServerBuild)
+                    _client.Credentials = new(Settings.GitHubToken);
+            }
+
+            return _client;
+        }
+    }
+
     private async Task<List<string>> GetReleaseZipUrlsFromGitHubRepo(string ownerSlashName)
     {
         // Split string into owner and repo, or skip if invalid.
@@ -25,9 +40,7 @@ public partial class Build
 
         var targetRepo = await Client.Repository.Get(owner, name);
         if (targetRepo == null)
-        {
             throw new InvalidOperationException($"Could not get remote repo {owner}/{name}.");
-        }
 
         // Go through each release
         var releases = await Client.Repository.Release.GetAll(owner, name);
@@ -44,19 +57,5 @@ public partial class Build
                 .Select(asset => asset.BrowserDownloadUrl));
 
         return result;
-    }
-    private GitHubClient Client
-    {
-        get
-        {
-            if (_client == null)
-            {
-                _client = new(new ProductHeaderValue("VRChat-Package-Manager-Automation"));
-                if (IsServerBuild)
-                    _client.Credentials = new(Settings.GitHubToken);
-            }
-
-            return _client;
-        }
     }
 }

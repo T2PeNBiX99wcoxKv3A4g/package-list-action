@@ -28,7 +28,7 @@ public partial class Build
             packageInfos.Add((packageId, package));
         }
 
-        var knownPackages = Build.CollectKnownPackages(listSourceVpmPackages, packages);
+        var knownPackages = CollectKnownPackages(listSourceVpmPackages, packages);
 
         // fetch packages
         var repositories = await Task.WhenAll(packagesByRepository.Select(p =>
@@ -38,6 +38,7 @@ public partial class Build
         foreach (var manifests in repositories)
             packages.AddRange(manifests);
     }
+
     private static HashSet<string> CollectKnownPackages(Dictionary<string, VpmPackageInfo> listSourceVpmPackages,
         List<VrcPackageManifest> packages)
     {
@@ -51,6 +52,7 @@ public partial class Build
 
         return packageIds;
     }
+
     private async Task<IEnumerable<VrcPackageManifest>> DownloadPackageManifestFromVpmRepository(string url,
         List<(string id, VpmPackageInfo info)> packages, HashSet<string> knownPackages)
     {
@@ -80,7 +82,7 @@ public partial class Build
                 if (!packageInfo.includePrerelease && version.IsPreRelease) continue;
                 // TODO: add option to specify include version range
 
-                Log.Information($"Found {Build.PackageName(manifest)} {manifest.Version}, adding to listing.");
+                Log.Information($"Found {PackageName(manifest)} {manifest.Version}, adding to listing.");
                 result.Add(manifest);
 
                 // if there are unknown dependency packages, warn
@@ -94,6 +96,7 @@ public partial class Build
 
         return result;
     }
+
     private static string PackageName(VrcPackageManifest manifest) =>
         string.IsNullOrEmpty(manifest.displayName) ? manifest.name : $"{manifest.name} ({manifest.displayName})";
 }

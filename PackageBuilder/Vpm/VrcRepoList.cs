@@ -6,8 +6,8 @@ using Newtonsoft.Json;
 namespace VRC.PackageManagement.Automation.Vpm;
 
 /// <summary>
-/// The index.json of a VPM repository: repository metadata plus every published version of
-/// every package, grouped per package id.
+///     The index.json of a VPM repository: repository metadata plus every published version of
+///     every package, grouped per package id.
 /// </summary>
 public class VrcRepoList
 {
@@ -17,11 +17,9 @@ public class VrcRepoList
     [JsonProperty(nameof(author), Order = 2)]
     public string author { get; set; }
 
-    [JsonProperty(nameof(url), Order = 3)]
-    public string url { get; set; }
+    [JsonProperty(nameof(url), Order = 3)] public string url { get; set; }
 
-    [JsonProperty(nameof(id), Order = 4)]
-    public string id { get; set; }
+    [JsonProperty(nameof(id), Order = 4)] public string id { get; set; }
 
     [JsonProperty(nameof(packages), Order = 5)]
     public Dictionary<string, VrcPackageVersionList> packages { get; set; } = new();
@@ -40,15 +38,13 @@ public class VrcRepoList
 
             if (!repoList.packages.TryGetValue(manifest.Id, out var versionList))
             {
-                versionList = new VrcPackageVersionList();
+                versionList = new();
                 repoList.packages.Add(manifest.Id, versionList);
             }
 
             // The same version can be offered by more than one source; keep the first one.
             if (!versionList.versions.ContainsKey(manifest.Version))
-            {
                 versionList.versions.Add(manifest.Version, manifest);
-            }
         }
 
         return repoList;
@@ -63,6 +59,5 @@ public class VrcRepoList
 
 public class VrcPackageVersionList
 {
-    [JsonProperty(nameof(versions))]
-    public Dictionary<string, VrcPackageManifest> versions { get; set; } = new();
+    [JsonProperty(nameof(versions))] public Dictionary<string, VrcPackageManifest> versions { get; set; } = new();
 }

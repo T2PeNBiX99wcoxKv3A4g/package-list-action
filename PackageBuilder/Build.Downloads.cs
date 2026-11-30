@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -27,6 +26,7 @@ public partial class Build
             return _http;
         }
     }
+
     private async Task<VrcPackageManifest> HashZipAndReturnManifest(string url)
     {
         using var response = await GetZipResponse(url);
@@ -43,6 +43,7 @@ public partial class Build
         manifest.url = url;
         return manifest;
     }
+
     private async Task<HttpResponseMessage> GetZipResponse(string url)
     {
         for (var attempt = 1;; attempt++)
@@ -64,21 +65,18 @@ public partial class Build
             await Task.Delay(delay);
         }
     }
+
     private static bool IsTransientStatusCode(HttpStatusCode statusCode)
     {
-        switch (statusCode)
+        return statusCode switch
         {
-            case HttpStatusCode.RequestTimeout:
-            case HttpStatusCode.TooManyRequests:
-            case HttpStatusCode.InternalServerError:
-            case HttpStatusCode.BadGateway:
-            case HttpStatusCode.ServiceUnavailable:
-            case HttpStatusCode.GatewayTimeout:
-                return true;
-            default:
-                return false;
-        }
+            HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError
+                or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable
+                or HttpStatusCode.GatewayTimeout => true,
+            _ => false
+        };
     }
+
     private static bool IsRateLimited(HttpResponseMessage response)
     {
         if (response.Headers.RetryAfter != null) return true;
@@ -87,6 +85,7 @@ public partial class Build
 
         return false;
     }
+
     private static byte[] GetFileFromZip(byte[] bytes, string fileName)
     {
         byte[] ret = null;
@@ -103,10 +102,12 @@ public partial class Build
 
         return ret;
     }
+
     private static string GetHashForBytes(byte[] bytes)
     {
         return string.Concat(SHA256.HashData(bytes).Select(item => item.ToString("x2")));
     }
+
     private async Task<HttpResponseMessage> GetAuthenticatedResponse(string url)
     {
         using var requestMessage =
@@ -118,6 +119,7 @@ public partial class Build
 
         return await Http.SendAsync(requestMessage);
     }
+
     private async Task<string> GetAuthenticatedString(string url)
     {
         var result = await GetAuthenticatedResponse(url);

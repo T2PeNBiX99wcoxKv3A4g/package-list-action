@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using VRC.PackageManagement.Automation.Vpm;
 
 namespace VRC.PackageManagement.Automation;
 
 /// <summary>
-/// Everything the listing page needs, written next to <c>index.json</c> as <c>site.json</c>.
-/// The page fetches this file, so publishing no longer has to render a template.
+///     Everything the listing page needs, written next to <c>index.json</c> as <c>site.json</c>.
+///     The page fetches this file, so publishing no longer has to render a template.
 /// </summary>
 public class SiteListing
 {
@@ -17,13 +18,12 @@ public class SiteListing
     public Dictionary<string, SitePackage> packages { get; set; } = new();
 
     public void Save(string path) =>
-        File.WriteAllText(path, JsonConvert.SerializeObject(this, Vpm.VpmJson.WriteSettings));
+        File.WriteAllText(path, JsonConvert.SerializeObject(this, VpmJson.WriteSettings));
 }
 
 public class SiteListingInfo
 {
-    [JsonProperty(nameof(url), Order = 1)]
-    public string url { get; set; }
+    [JsonProperty(nameof(url), Order = 1)] public string url { get; set; }
 
     [JsonProperty(nameof(name), Order = 2)]
     public string name { get; set; }
@@ -52,14 +52,12 @@ public class SiteListingAuthor
     [JsonProperty(nameof(email), Order = 2)]
     public string email { get; set; }
 
-    [JsonProperty(nameof(url), Order = 3)]
-    public string url { get; set; }
+    [JsonProperty(nameof(url), Order = 3)] public string url { get; set; }
 }
 
 public class SiteLink
 {
-    [JsonProperty(nameof(url), Order = 1)]
-    public string url { get; set; }
+    [JsonProperty(nameof(url), Order = 1)] public string url { get; set; }
 
     [JsonProperty(nameof(text), Order = 2)]
     public string text { get; set; }
@@ -106,6 +104,5 @@ public class SitePackageAuthor
     [JsonProperty(nameof(name), Order = 1)]
     public string name { get; set; }
 
-    [JsonProperty(nameof(url), Order = 2)]
-    public string url { get; set; }
+    [JsonProperty(nameof(url), Order = 2)] public string url { get; set; }
 }

@@ -4,9 +4,9 @@ using Newtonsoft.Json;
 namespace VRC.PackageManagement.Automation.Vpm;
 
 /// <summary>
-/// A package as it appears in a VPM repository listing and in the package.json inside a
-/// published zip. Field names and their order follow the published listing, so an existing
-/// listing can be read back and written out without changing its shape.
+///     A package as it appears in a VPM repository listing and in the package.json inside a
+///     published zip. Field names and their order follow the published listing, so an existing
+///     listing can be read back and written out without changing its shape.
 /// </summary>
 public class VrcPackageManifest
 {
@@ -72,20 +72,15 @@ public class VrcPackageManifest
     [JsonProperty(nameof(legacyPackages), Order = 19)]
     public List<string> legacyPackages { get; set; }
 
-    [JsonIgnore]
-    public string Id => name;
+    [JsonIgnore] public string Id => name;
 
-    [JsonIgnore]
-    public string Title => displayName;
+    [JsonIgnore] public string Title => displayName;
 
-    [JsonIgnore]
-    public string Description => description;
+    [JsonIgnore] public string Description => description;
 
-    [JsonIgnore]
-    public string Version => version;
+    [JsonIgnore] public string Version => version;
 
-    [JsonIgnore]
-    public Dictionary<string, string> VPMDependencies => vpmDependencies ?? new Dictionary<string, string>();
+    [JsonIgnore] public Dictionary<string, string> VPMDependencies => vpmDependencies ?? new Dictionary<string, string>();
 
     public static VrcPackageManifest FromJson(string json) =>
         JsonConvert.DeserializeObject<VrcPackageManifest>(json, VpmJson.ReadSettings);
@@ -99,8 +94,7 @@ public class VrcPackageAuthor
     [JsonProperty(nameof(email), Order = 2)]
     public string email { get; set; }
 
-    [JsonProperty(nameof(url), Order = 3)]
-    public string url { get; set; }
+    [JsonProperty(nameof(url), Order = 3)] public string url { get; set; }
 }
 
 public static class VpmJson

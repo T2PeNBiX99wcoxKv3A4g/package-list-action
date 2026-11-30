@@ -1,12 +1,11 @@
 using System.Collections.Generic;
-using System.Linq;
 
 namespace VRC.PackageManagement.Automation.Vpm;
 
 /// <summary>
-/// Decides whether a package is meant for avatars or worlds by walking the dependencies it
-/// declares, using the packages the listing already knows about. Nothing is read from an
-/// installed VCC, so this works the same on a developer machine and on a build runner.
+///     Decides whether a package is meant for avatars or worlds by walking the dependencies it
+///     declares, using the packages the listing already knows about. Nothing is read from an
+///     installed VCC, so this works the same on a developer machine and on a build runner.
 /// </summary>
 public static class PackageTypes
 {
@@ -27,7 +26,8 @@ public static class PackageTypes
         return Any;
     }
 
-    private static HashSet<string> CollectDependencies(VrcPackageManifest manifest, IReadOnlyDictionary<string, VrcPackageManifest> latestById)
+    private static HashSet<string> CollectDependencies(VrcPackageManifest manifest,
+        IReadOnlyDictionary<string, VrcPackageManifest> latestById)
     {
         var reachable = new HashSet<string>();
         var pending = new Queue<string>(manifest.VPMDependencies.Keys);
@@ -38,12 +38,8 @@ public static class PackageTypes
             if (!reachable.Add(id)) continue;
 
             if (latestById != null && latestById.TryGetValue(id, out var dependency))
-            {
                 foreach (var next in dependency.VPMDependencies.Keys)
-                {
                     pending.Enqueue(next);
-                }
-            }
         }
 
         return reachable;

@@ -11,6 +11,7 @@ public partial class Build
 
         Directory.CreateDirectory(path);
     }
+
     private string GetRepoName() => IsServerBuild ? Settings.RepositoryName : CurrentPackageName;
     private string GetRepoOwner() => IsServerBuild ? Settings.RepositoryOwner : "LocalTestOwner";
 }
