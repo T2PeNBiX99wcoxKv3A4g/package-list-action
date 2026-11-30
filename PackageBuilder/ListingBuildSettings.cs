@@ -53,20 +53,20 @@ public class ListingBuildSettings
 
     public static string Usage =>
         """
-        Usage: PackageBuilder [BuildRepoListing] [options]
+        Usage: package-list-action [options]
 
           --root <dir>                          Directory this repository was checked out into
           --list-publish-directory <dir>        Where the generated listing is written
           --current-package-name <id>           Package folder under Packages/, when there is no source.json
           --current-listing-url <url>           Published listing used to skip already hashed zips
           --package-listing-source-filename <f> Listing source file name (default: source.json)
-          --package-listing-source-folder <dir> Directory holding the listing source and the site
+          --package-listing-source-folder <dir> Directory holding the listing source (default: the parent of --root)
           --package-listing-suffix <text>       Suffix for the generated listing name and id
         """;
 
     /// <summary>
-    ///     Reads <c>--name value</c> options. A leading target name such as <c>BuildRepoListing</c>
-    ///     is accepted and ignored, so existing invocations keep working.
+    ///     Reads <c>--name value</c> options. Anything else, such as the <c>BuildRepoListing</c>
+    ///     target name older callers pass, is ignored.
     /// </summary>
     public static ListingBuildSettings Parse(string[] args)
     {
