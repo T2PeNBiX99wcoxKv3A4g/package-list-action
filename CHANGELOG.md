@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.4](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/compare/v0.1.3..v0.1.4) - 2026-11-30
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([8d45787](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/8d457874451692d8b12162e991bc175c72a199b1))
+
+### Build
+
+- Compile in the build scripts instead of running - ([b7d4c7d](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/commit/b7d4c7d2edca2e7c795b9eb0710c51f456e5a64f))
+
+
 ## [0.1.3](https://github.com/T2PeNBiX99wcoxKv3A4g/package-list-action/compare/v0.1.2..v0.1.3) - 2026-11-30
 
 ### Action
