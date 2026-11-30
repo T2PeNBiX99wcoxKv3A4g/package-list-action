@@ -1,32 +1,32 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
-    <RootNamespace></RootNamespace>
-    <NoWarn>CS0649;CS0169</NoWarn>
-    <NukeRootDirectory>..</NukeRootDirectory>
-    <NukeScriptDirectory>..</NukeScriptDirectory>
-    <NukeTelemetryVersion>1</NukeTelemetryVersion>
-  </PropertyGroup>
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <RootNamespace></RootNamespace>
+        <NoWarn>CS0649;CS0169</NoWarn>
+        <NukeRootDirectory>..</NukeRootDirectory>
+        <NukeScriptDirectory>..</NukeScriptDirectory>
+        <NukeTelemetryVersion>1</NukeTelemetryVersion>
+    </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="Nuke.Common" Version="10.1.0" />
-    <PackageReference Include="Scriban" Version="7.6.1" />
-    <PackageReference Include="SemanticVersioning" Version="3.0.0" />
-  </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.4"/>
+        <PackageReference Include="Nuke.Common" Version="10.1.0"/>
+        <PackageReference Include="Scriban" Version="7.6.1"/>
+        <PackageReference Include="SemanticVersioning" Version="3.0.0"/>
+    </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="..\vpm-core-lib\vpm-core-lib.dll">
-      <Link>vpm-core-lib.dll</Link>
-    </Content>
-  </ItemGroup>
+    <ItemGroup>
+        <Content Include="..\vpm-core-lib\vpm-core-lib.dll">
+            <Link>vpm-core-lib.dll</Link>
+        </Content>
+    </ItemGroup>
 
-  <ItemGroup>
-    <Reference Include="vpm-core-lib, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null">
-      <HintPath>..\vpm-core-lib\vpm-core-lib.dll</HintPath>
-    </Reference>
-  </ItemGroup>
+    <ItemGroup>
+        <Reference Include="vpm-core-lib, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null">
+            <HintPath>..\vpm-core-lib\vpm-core-lib.dll</HintPath>
+        </Reference>
+    </ItemGroup>
 
 </Project>
