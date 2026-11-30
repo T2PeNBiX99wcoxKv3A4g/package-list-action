@@ -14,6 +14,9 @@ on:
 
 permissions:
   contents: write
+  # The called build job authenticates the package feed, which it may only do when the
+  # caller grants it as well.
+  packages: read
 
 jobs:
   release:
