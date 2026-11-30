@@ -9,9 +9,6 @@ using System.Text;
 using System.Threading.Tasks;
 using ICSharpCode.SharpZipLib.Zip;
 using Newtonsoft.Json;
-using Nuke.Common;
-using Nuke.Common.CI.GitHubActions;
-using Nuke.Common.IO;
 using Octokit;
 using Scriban;
 using Serilog;
@@ -22,14 +19,10 @@ using ListingSource = VRC.PackageManagement.Automation.Multi.ListingSource;
 
 namespace VRC.PackageManagement.Automation;
 
-[GitHubActions(
-    "GHTest",
-    GitHubActionsImage.UbuntuLatest,
-    On = [GitHubActionsTrigger.WorkflowDispatch, GitHubActionsTrigger.Push],
-    EnableGitHubToken = true,
-    AutoGenerate = false,
-    InvokedTargets = [nameof(BuildRepoListing)])]
-class Build : NukeBuild
+/// <summary>
+/// Builds the repository listing from the releases published by the caller's repository.
+/// </summary>
+public class Build
 {
     const string PackageManifestFilename = "package.json";
     const string WebPageIndexFilename = "index.html";
@@ -53,50 +46,31 @@ class Build : NukeBuild
         NullValueHandling = NullValueHandling.Ignore
     };
 
-    [Parameter("PackageName")] string CurrentPackageName = "com.vrchat.demo-template";
+    readonly ListingBuildSettings _settings;
 
-    [Parameter("Directory to save index into")] AbsolutePath ListPublishDirectory = RootDirectory / "docs";
+    public Build(ListingBuildSettings settings) => _settings = settings;
 
-    [Parameter("Filename of source json")] string PackageListingSourceFilename = "source.json";
-
-    // assumes that "template-package-listings" repo is checked out in sibling dir for local testing, can be overriden
-    [Parameter("Path to Target Listing Root")]
-    AbsolutePath PackageListingSourceFolder = IsServerBuild
-        ? RootDirectory.Parent
-        : RootDirectory.Parent / "template-package-listing";
-
-    [Parameter("Suffix to append to the listing package name and ID")] string PackageListingSuffix = "Listing";
+    string CurrentPackageName => _settings.CurrentPackageName;
+    string ListPublishDirectory => _settings.ListPublishDirectory;
+    string PackageListingSourceFilename => _settings.PackageListingSourceFilename;
+    string PackageListingSourceFolder => _settings.PackageListingSourceFolder;
+    string PackageListingSuffix => _settings.PackageListingSuffix;
+    string CurrentListingUrl => _settings.CurrentListingUrl;
+    bool IsServerBuild => _settings.IsServerBuild;
+    string RootDirectory => _settings.RootDirectory;
+    string LocalTestPackagesPath => Path.Combine(_settings.RootDirectoryParent, "template-package", "Packages");
+    string PackageListingSourcePath => Path.Combine(PackageListingSourceFolder, PackageListingSourceFilename);
+    string WebPageSourcePath => Path.Combine(PackageListingSourceFolder, "Website");
 
     GitHubClient _client;
 
-    private string _currentListingUrl;
-
-    GitHubActions GitHubActions => GitHubActions.Instance;
-
-    [Parameter("Path to existing index.json file, typically https://{owner}.github.io/{repo}/index.json")]
-    public string CurrentListingUrl
+    public async Task BuildRepoListing()
     {
-        get => _currentListingUrl ??
-               $"https://{GitHubActions.RepositoryOwner}.github.io/{GitHubActions.Repository.Split('/')[1]}/{PackageListingPublishFilename}";
-
-        set => _currentListingUrl = value;
-    }
-
-    // assumes that "template-package" repo is checked out in sibling dir to this repo, can be overridden
-    [Parameter("Path to Target Package")]
-    AbsolutePath LocalTestPackagesPath => RootDirectory.Parent / "template-package" / "Packages";
-
-    AbsolutePath PackageListingSourcePath => PackageListingSourceFolder / PackageListingSourceFilename;
-    AbsolutePath WebPageSourcePath => PackageListingSourceFolder / "Website";
-
-    Target BuildRepoListing => _ => _
-        .Executes(async () =>
-        {
             ListingSource listSource;
 
             if (!File.Exists(PackageListingSourcePath))
             {
-                var packagePath = RootDirectory.Parent / "Packages" / CurrentPackageName / PackageManifestFilename;
+                var packagePath = Path.Combine(_settings.RootDirectoryParent, "Packages", CurrentPackageName, PackageManifestFilename);
                 if (!File.Exists(packagePath))
                 {
                     Log.Error(
@@ -197,13 +171,13 @@ class Build : NukeBuild
             if (!IsServerBuild)
                 EnsureCleanDirectory(ListPublishDirectory);
 
-            string savePath = ListPublishDirectory / PackageListingPublishFilename;
+            string savePath = Path.Combine(ListPublishDirectory, PackageListingPublishFilename);
             repoList.Save(savePath);
 
-            var indexReadPath = WebPageSourcePath / WebPageIndexFilename;
-            var appReadPath = WebPageSourcePath / WebPageAppFilename;
-            var indexWritePath = ListPublishDirectory / WebPageIndexFilename;
-            var indexAppWritePath = ListPublishDirectory / WebPageAppFilename;
+            var indexReadPath = Path.Combine(WebPageSourcePath, WebPageIndexFilename);
+            var appReadPath = Path.Combine(WebPageSourcePath, WebPageAppFilename);
+            var indexWritePath = Path.Combine(ListPublishDirectory, WebPageIndexFilename);
+            var indexAppWritePath = Path.Combine(ListPublishDirectory, WebPageAppFilename);
 
             var indexTemplateContent = File.ReadAllText(indexReadPath);
 
@@ -282,7 +256,7 @@ class Build : NukeBuild
                 CopyNewFiles(WebPageSourcePath, ListPublishDirectory);
 
             Log.Information($"Saved Listing to {savePath}.");
-        });
+    }
 
     GitHubClient Client
     {
@@ -292,16 +266,12 @@ class Build : NukeBuild
             {
                 _client = new(new ProductHeaderValue("VRChat-Package-Manager-Automation"));
                 if (IsServerBuild)
-                    _client.Credentials = new(GitHubActions.Token);
+                    _client.Credentials = new(_settings.GitHubToken);
             }
 
             return _client;
         }
     }
-
-    // Keeping this for now to ensure existing listings are not broken
-    Target BuildMultiPackageListing => _ => _
-        .Triggers(BuildRepoListing);
 
     static HttpClient Http
     {
@@ -315,8 +285,6 @@ class Build : NukeBuild
             return _http;
         }
     }
-
-    public static int Main() => Execute<Build>(x => x.BuildRepoListing);
 
     ListingSource MakeListingSourceFromManifest(VrcPackageManifest manifest)
     {
@@ -339,7 +307,7 @@ class Build : NukeBuild
             bannerUrl = "banner.png",
             githubRepos =
             [
-                GitHubActions.Repository
+                _settings.Repository
             ]
         };
         return result;
@@ -452,7 +420,7 @@ class Build : NukeBuild
         var targetRepo = await Client.Repository.Get(owner, name);
         if (targetRepo == null)
         {
-            Assert.Fail($"Could not get remote repo {owner}/{name}.");
+            throw new InvalidOperationException($"Could not get remote repo {owner}/{name}.");
             return null;
         }
 
@@ -511,7 +479,7 @@ class Build : NukeBuild
             response.Dispose();
 
             if (!retryable || attempt >= DownloadAttempts)
-                Assert.Fail($"Could not download {url} ({status}) after {attempt} attempt(s)");
+                throw new InvalidOperationException($"Could not download {url} ({status}) after {attempt} attempt(s)");
 
             var delay = TimeSpan.FromSeconds(DownloadRetryBaseSeconds * Math.Pow(3, attempt - 1));
             Log.Warning(
@@ -545,7 +513,7 @@ class Build : NukeBuild
         return false;
     }
 
-    static void EnsureCleanDirectory(AbsolutePath path)
+    static void EnsureCleanDirectory(string path)
     {
         if (Directory.Exists(path))
             Directory.Delete(path, true);
@@ -555,7 +523,7 @@ class Build : NukeBuild
 
     // Copies the files the target does not have yet, which is the merge/skip behaviour the
     // listing used to get from Nuke's FileSystemTasks (removed in newer Nuke versions).
-    static void CopyNewFiles(AbsolutePath source, AbsolutePath target)
+    static void CopyNewFiles(string source, string target)
     {
         Directory.CreateDirectory(target);
         foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
@@ -601,7 +569,7 @@ class Build : NukeBuild
             requestMessage.Headers.Accept.ParseAdd("application/octet-stream");
             if (IsServerBuild)
                 requestMessage.Headers.Authorization =
-                    new("Bearer", GitHubActions.Token);
+                    new("Bearer", _settings.GitHubToken);
 
             return await Http.SendAsync(requestMessage);
         }
@@ -619,12 +587,9 @@ class Build : NukeBuild
 
     #region Methods wrapped for GitHub / Local Parity
 
-    string GetRepoName() =>
-        IsServerBuild
-            ? GitHubActions.Repository.Replace($"{GitHubActions.RepositoryOwner}/", "")
-            : CurrentPackageName;
+    string GetRepoName() => IsServerBuild ? _settings.RepositoryName : CurrentPackageName;
 
-    string GetRepoOwner() => IsServerBuild ? GitHubActions.RepositoryOwner : "LocalTestOwner";
+    string GetRepoOwner() => IsServerBuild ? _settings.RepositoryOwner : "LocalTestOwner";
 
     #endregion
 }
