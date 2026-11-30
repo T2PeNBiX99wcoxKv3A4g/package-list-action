@@ -1,6 +1,24 @@
-﻿.idea/
-temp/
+﻿# Build outputs
 bin/
 obj/
-.vscode/
+**/bin/
+**/obj/
+Build/
+publish/
+release/
 docs/
+
+# IDE
+.idea/
+.vscode/
+.vs/
+*.DotSettings*
+*.DotSettings.user
+*.iml
+riderModule.iml
+/_ReSharper.Caches/
+
+# Runtime files
+*.log
+nul
+.temp/
