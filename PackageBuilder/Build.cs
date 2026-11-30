@@ -21,7 +21,7 @@ namespace VRC.PackageManagement.Automation;
 /// <summary>
 /// Builds the repository listing from the releases published by the caller's repository.
 /// </summary>
-public class Build(ListingBuildSettings settings)
+public partial class Build(ListingBuildSettings settings)
 {
     private const string PackageManifestFilename = "package.json";
     private const string VRCAgent = "VCCBootstrap/1.0";
@@ -37,7 +37,9 @@ public class Build(ListingBuildSettings settings)
         NullValueHandling = NullValueHandling.Ignore
     };
 
-    private string CurrentPackageName => settings.CurrentPackageName;
+    private ListingBuildSettings Settings => settings;
+
+    private string CurrentPackageName => Settings.CurrentPackageName;
     private string ListPublishDirectory => settings.ListPublishDirectory;
     private string PackageListingSourceFilename => settings.PackageListingSourceFilename;
     private string PackageListingSourceFolder => settings.PackageListingSourceFolder;
@@ -211,34 +213,6 @@ public class Build(ListingBuildSettings settings)
             Log.Information($"Saved Listing to {savePath} and site data to {sitePath}.");
     }
 
-    private GitHubClient Client
-    {
-        get
-        {
-            if (_client == null)
-            {
-                _client = new(new ProductHeaderValue("VRChat-Package-Manager-Automation"));
-                if (IsServerBuild)
-                    _client.Credentials = new(settings.GitHubToken);
-            }
-
-            return _client;
-        }
-    }
-
-    private static HttpClient Http
-    {
-        get
-        {
-            if (_http != null)
-                return _http;
-
-            _http = new();
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd(VRCAgent);
-            return _http;
-        }
-    }
-
     private ListingSource MakeListingSourceFromManifest(VrcPackageManifest manifest)
     {
         var result = new ListingSource
@@ -266,276 +240,15 @@ public class Build(ListingBuildSettings settings)
         return result;
     }
 
-    private async Task LoadPackageInfo(Dictionary<string, VpmPackageInfo> listSourceVpmPackages,
-        List<VrcPackageManifest> packages)
-    {
-        var packagesByRepository = new Dictionary<string, List<(string id, VpmPackageInfo info)>>();
-
-        // collect packages by repository to reduce request per repository
-        foreach (var (packageId, package) in listSourceVpmPackages)
-        {
-            if (package.source == null)
-            {
-                Log.Error($"Source repositories for {packageId} is not defined! This package will be ignored.");
-                continue;
-            }
-
-            if (!packagesByRepository.TryGetValue(package.source, out var packageInfos))
-                packagesByRepository.Add(package.source, packageInfos = []);
-            packageInfos.Add((packageId, package));
-        }
-
-        var knownPackages = Build.CollectKnownPackages(listSourceVpmPackages, packages);
-
-        // fetch packages
-        var repositories = await Task.WhenAll(packagesByRepository.Select(p =>
-            DownloadPackageManifestFromVpmRepository(p.Key, p.Value, knownPackages)));
-
-        // add to packages
-        foreach (var manifests in repositories)
-            packages.AddRange(manifests);
-    }
-
-    private static HashSet<string> CollectKnownPackages(Dictionary<string, VpmPackageInfo> listSourceVpmPackages,
-        List<VrcPackageManifest> packages)
-    {
-        var packageIds = new HashSet<string>();
-
-        // packages will be picked from other repositories are known packages
-        packageIds.UnionWith(listSourceVpmPackages.Keys);
-
-        // packages added to repository from URL or github repository are known packages
-        packageIds.UnionWith(packages.Select(x => x.Id));
-
-        return packageIds;
-    }
-
-    private async Task<IEnumerable<VrcPackageManifest>> DownloadPackageManifestFromVpmRepository(string url,
-        List<(string id, VpmPackageInfo info)> packages, HashSet<string> knownPackages)
-    {
-        Log.Information($"Downloading from vpm repository {url}");
-        var response = await Http.GetAsync(url);
-        var jsonText = await response.Content.ReadAsStringAsync();
-        var repository = VrcRepoList.FromJson(jsonText);
-
-        var result = new List<VrcPackageManifest>();
-
-        foreach (var (packageId, packageInfo) in packages)
-        {
-            if (!repository.packages.TryGetValue(packageId, out var versions))
-            {
-                Log.Warning($"{packageId} is not defined in {url}!");
-                continue;
-            }
-
-            foreach (var (versionString, manifest) in versions.versions)
-            {
-                if (!VpmVersion.TryParse(versionString, out var version))
-                {
-                    Log.Warning($"We found invalid version of {packageId} in {url}: {versionString}");
-                    continue;
-                }
-
-                if (!packageInfo.includePrerelease && version.IsPreRelease) continue;
-                // TODO: add option to specify include version range
-
-                Log.Information($"Found {Build.PackageName(manifest)} {manifest.Version}, adding to listing.");
-                result.Add(manifest);
-
-                // if there are unknown dependency packages, warn
-                if (!manifest.VPMDependencies.Keys.All(knownPackages.Contains))
-                    // TODO: should this be error and omit from package listing?
-                    Log.Warning(
-                        $"We found some missing dependency packages in {packageId} version {version}: " +
-                        string.Join(", ", manifest.VPMDependencies.Keys.Where(dep => !knownPackages.Contains(dep))));
-            }
-        }
-
-        return result;
-    }
-
-    private static string PackageName(VrcPackageManifest manifest) =>
-        string.IsNullOrEmpty(manifest.displayName) ? manifest.name : $"{manifest.name} ({manifest.displayName})";
-
-    private async Task<List<string>> GetReleaseZipUrlsFromGitHubRepo(string ownerSlashName)
-    {
-        // Split string into owner and repo, or skip if invalid.
-        var parts = ownerSlashName.Split('/');
-        if (parts.Length != 2)
-        {
-            Log.Fatal($"Could not get owner and repository from included repo info {parts}.");
-            return null;
-        }
-
-        var owner = parts[0];
-        var name = parts[1];
-
-        var targetRepo = await Client.Repository.Get(owner, name);
-        if (targetRepo == null)
-        {
-            throw new InvalidOperationException($"Could not get remote repo {owner}/{name}.");
-            return null;
-        }
-
-        // Go through each release
-        var releases = await Client.Repository.Release.GetAll(owner, name);
-        if (releases.Count == 0)
-        {
-            Log.Information($"Found no releases for {owner}/{name}");
-            return null;
-        }
-
-        var result = new List<string>();
-
-        foreach (var release in releases)
-            result.AddRange(release.Assets.Where(asset => asset.Name.EndsWith(".zip"))
-                .Select(asset => asset.BrowserDownloadUrl));
-
-        return result;
-    }
-
     private static string GetPackageType(VrcPackageManifest manifest,
         IReadOnlyDictionary<string, VrcPackageManifest> latestById) => PackageTypes.Resolve(manifest, latestById);
-
-    private async Task<VrcPackageManifest> HashZipAndReturnManifest(string url)
-    {
-        using var response = await GetZipResponse(url);
-        // Get manifest or return null
-        var bytes = await response.Content.ReadAsByteArrayAsync();
-        var manifestBytes = GetFileFromZip(bytes, PackageManifestFilename);
-        if (manifestBytes == null) return null;
-
-        var manifestString = Encoding.UTF8.GetString(manifestBytes);
-        var manifest = VrcPackageManifest.FromJson(manifestString);
-        var hash = GetHashForBytes(bytes);
-        manifest.zipSHA256 = hash; // putting the hash in here for now
-        // Point manifest towards release
-        manifest.url = url;
-        return manifest;
-    }
 
     // Release assets are rate limited per IP for anonymous requests, and a listing build
     // touches hundreds of them, so download with the token and retry the transient answers
     // instead of failing the whole listing on one bad response.
-    private async Task<HttpResponseMessage> GetZipResponse(string url)
-    {
-        for (var attempt = 1;; attempt++)
-        {
-            var response = await GetAuthenticatedResponse(url);
-            if (response.IsSuccessStatusCode) return response;
-
-            var status = $"{(int)response.StatusCode} {response.ReasonPhrase}";
-            var retryable = IsTransientStatusCode(response.StatusCode) ||
-                            response.StatusCode == HttpStatusCode.Forbidden && IsRateLimited(response);
-            response.Dispose();
-
-            if (!retryable || attempt >= DownloadAttempts)
-                throw new InvalidOperationException($"Could not download {url} ({status}) after {attempt} attempt(s)");
-
-            var delay = TimeSpan.FromSeconds(DownloadRetryBaseSeconds * Math.Pow(3, attempt - 1));
-            Log.Warning(
-                $"Download of {url} returned {status}, retrying in {delay.TotalSeconds:0}s (attempt {attempt}/{DownloadAttempts}).");
-            await Task.Delay(delay);
-        }
-    }
-
-    private static bool IsTransientStatusCode(HttpStatusCode statusCode)
-    {
-        switch (statusCode)
-        {
-            case HttpStatusCode.RequestTimeout:
-            case HttpStatusCode.TooManyRequests:
-            case HttpStatusCode.InternalServerError:
-            case HttpStatusCode.BadGateway:
-            case HttpStatusCode.ServiceUnavailable:
-            case HttpStatusCode.GatewayTimeout:
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    private static bool IsRateLimited(HttpResponseMessage response)
-    {
-        if (response.Headers.RetryAfter != null) return true;
-        if (response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining))
-            return remaining.Any(value => value == "0");
-
-        return false;
-    }
-
-    private static void EnsureCleanDirectory(string path)
-    {
-        if (Directory.Exists(path))
-            Directory.Delete(path, true);
-
-        Directory.CreateDirectory(path);
-    }
-
     // Copies the files the target does not have yet, which is the merge/skip behaviour the
     // listing used to get from Nuke's FileSystemTasks (removed in newer Nuke versions).
-    private static void CopyNewFiles(string source, string target)
-    {
-        Directory.CreateDirectory(target);
-        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var destination = Path.Combine(target, Path.GetRelativePath(source, file));
-            if (File.Exists(destination)) continue;
-
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(file, destination);
-        }
-    }
-
-    private static byte[] GetFileFromZip(byte[] bytes, string fileName)
-    {
-        byte[] ret = null;
-        var stream = new MemoryStream(bytes);
-        var zf = new ZipFile(stream);
-        var ze = zf.GetEntry(fileName);
-
-        if (ze != null)
-        {
-            var s = zf.GetInputStream(ze);
-            ret = new byte[ze.Size];
-            s.Read(ret, 0, ret.Length);
-        }
-
-        return ret;
-    }
-
-    private static string GetHashForBytes(byte[] bytes)
-    {
-        return string.Concat(SHA256.HashData(bytes).Select(item => item.ToString("x2")));
-    }
-
-    private async Task<HttpResponseMessage> GetAuthenticatedResponse(string url)
-    {
-        using var requestMessage =
-            new HttpRequestMessage(HttpMethod.Get, url);
-        requestMessage.Headers.Accept.ParseAdd("application/octet-stream");
-        if (IsServerBuild)
-            requestMessage.Headers.Authorization =
-                new("Bearer", settings.GitHubToken);
-
-        return await Http.SendAsync(requestMessage);
-    }
-
-    private async Task<string> GetAuthenticatedString(string url)
-    {
-        var result = await GetAuthenticatedResponse(url);
-        if (result.IsSuccessStatusCode)
-            return await result.Content.ReadAsStringAsync();
-
-        Log.Error($"Could not download manifest from {url}");
-        return null;
-    }
-
     #region Methods wrapped for GitHub / Local Parity
-
-    private string GetRepoName() => IsServerBuild ? settings.RepositoryName : CurrentPackageName;
-
-    private string GetRepoOwner() => IsServerBuild ? settings.RepositoryOwner : "LocalTestOwner";
 
     #endregion
 }
