@@ -11,11 +11,24 @@
     <ItemGroup>
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4"/>
         <PackageReference Include="Octokit" Version="14.0.0"/>
-
         <PackageReference Include="SemanticVersioning" Version="3.0.0"/>
-        <PackageReference Include="Serilog" Version="4.3.1"/>
+        <PackageReference Include="Serilog" Version="4.4.1" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1"/>
         <PackageReference Include="SharpZipLib" Version="1.4.2"/>
     </ItemGroup>
+
+    <!-- Release builds ship as a single ahead-of-time compiled file. Trimming stays partial:
+         the JSON serializer and the GitHub client both resolve members at run time, so only
+         assemblies that opt in are trimmed. -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <PublishSingleFile>true</PublishSingleFile>
+        <SelfContained>true</SelfContained>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+        <PublishReadyToRun>true</PublishReadyToRun>
+        <PublishTrimmed>true</PublishTrimmed>
+        <TrimMode>partial</TrimMode>
+        <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    </PropertyGroup>
 
 </Project>

@@ -10,10 +10,10 @@ namespace VRC.PackageManagement.Automation;
 /// </summary>
 public class SiteListing
 {
-    [JsonProperty("listing", Order = 1)]
+    [JsonProperty(nameof(listing), Order = 1)]
     public SiteListingInfo listing { get; set; } = new();
 
-    [JsonProperty("packages", Order = 2)]
+    [JsonProperty(nameof(packages), Order = 2)]
     public Dictionary<string, SitePackage> packages { get; set; } = new();
 
     public void Save(string path) =>
@@ -22,90 +22,90 @@ public class SiteListing
 
 public class SiteListingInfo
 {
-    [JsonProperty("url", Order = 1)]
+    [JsonProperty(nameof(url), Order = 1)]
     public string url { get; set; }
 
-    [JsonProperty("name", Order = 2)]
+    [JsonProperty(nameof(name), Order = 2)]
     public string name { get; set; }
 
-    [JsonProperty("description", Order = 3)]
+    [JsonProperty(nameof(description), Order = 3)]
     public string description { get; set; }
 
-    [JsonProperty("author", Order = 4)]
+    [JsonProperty(nameof(author), Order = 4)]
     public SiteListingAuthor author { get; set; }
 
-    [JsonProperty("infoLink", Order = 5)]
+    [JsonProperty(nameof(infoLink), Order = 5)]
     public SiteLink infoLink { get; set; }
 
-    [JsonProperty("bannerImage", Order = 6)]
+    [JsonProperty(nameof(bannerImage), Order = 6)]
     public bool bannerImage { get; set; }
 
-    [JsonProperty("bannerImageUrl", Order = 7)]
+    [JsonProperty(nameof(bannerImageUrl), Order = 7)]
     public string bannerImageUrl { get; set; }
 }
 
 public class SiteListingAuthor
 {
-    [JsonProperty("name", Order = 1)]
+    [JsonProperty(nameof(name), Order = 1)]
     public string name { get; set; }
 
-    [JsonProperty("email", Order = 2)]
+    [JsonProperty(nameof(email), Order = 2)]
     public string email { get; set; }
 
-    [JsonProperty("url", Order = 3)]
+    [JsonProperty(nameof(url), Order = 3)]
     public string url { get; set; }
 }
 
 public class SiteLink
 {
-    [JsonProperty("url", Order = 1)]
+    [JsonProperty(nameof(url), Order = 1)]
     public string url { get; set; }
 
-    [JsonProperty("text", Order = 2)]
+    [JsonProperty(nameof(text), Order = 2)]
     public string text { get; set; }
 }
 
 public class SitePackage
 {
-    [JsonProperty("name", Order = 1)]
+    [JsonProperty(nameof(name), Order = 1)]
     public string name { get; set; }
 
-    [JsonProperty("displayName", Order = 2)]
+    [JsonProperty(nameof(displayName), Order = 2)]
     public string displayName { get; set; }
 
-    [JsonProperty("description", Order = 3)]
+    [JsonProperty(nameof(description), Order = 3)]
     public string description { get; set; }
 
-    [JsonProperty("version", Order = 4)]
+    [JsonProperty(nameof(version), Order = 4)]
     public string version { get; set; }
 
-    [JsonProperty("type", Order = 5)]
+    [JsonProperty(nameof(type), Order = 5)]
     public string type { get; set; }
 
-    [JsonProperty("zipUrl", Order = 6)]
+    [JsonProperty(nameof(zipUrl), Order = 6)]
     public string zipUrl { get; set; }
 
-    [JsonProperty("author", Order = 7)]
+    [JsonProperty(nameof(author), Order = 7)]
     public SitePackageAuthor author { get; set; }
 
-    [JsonProperty("dependencies", Order = 8)]
+    [JsonProperty(nameof(dependencies), Order = 8)]
     public Dictionary<string, string> dependencies { get; set; }
 
-    [JsonProperty("keywords", Order = 9)]
+    [JsonProperty(nameof(keywords), Order = 9)]
     public List<string> keywords { get; set; }
 
-    [JsonProperty("license", Order = 10)]
+    [JsonProperty(nameof(license), Order = 10)]
     public string license { get; set; }
 
-    [JsonProperty("licensesUrl", Order = 11)]
+    [JsonProperty(nameof(licensesUrl), Order = 11)]
     public string licensesUrl { get; set; }
 }
 
 public class SitePackageAuthor
 {
-    [JsonProperty("name", Order = 1)]
+    [JsonProperty(nameof(name), Order = 1)]
     public string name { get; set; }
 
-    [JsonProperty("url", Order = 2)]
+    [JsonProperty(nameof(url), Order = 2)]
     public string url { get; set; }
 }

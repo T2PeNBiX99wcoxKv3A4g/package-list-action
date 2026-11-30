@@ -21,7 +21,7 @@ namespace VRC.PackageManagement.Automation;
 /// <summary>
 /// Builds the repository listing from the releases published by the caller's repository.
 /// </summary>
-public class Build
+public class Build(ListingBuildSettings settings)
 {
     const string PackageManifestFilename = "package.json";
     const string VRCAgent = "VCCBootstrap/1.0";
@@ -37,19 +37,15 @@ public class Build
         NullValueHandling = NullValueHandling.Ignore
     };
 
-    readonly ListingBuildSettings _settings;
-
-    public Build(ListingBuildSettings settings) => _settings = settings;
-
-    string CurrentPackageName => _settings.CurrentPackageName;
-    string ListPublishDirectory => _settings.ListPublishDirectory;
-    string PackageListingSourceFilename => _settings.PackageListingSourceFilename;
-    string PackageListingSourceFolder => _settings.PackageListingSourceFolder;
-    string PackageListingSuffix => _settings.PackageListingSuffix;
-    string CurrentListingUrl => _settings.CurrentListingUrl;
-    bool IsServerBuild => _settings.IsServerBuild;
-    string RootDirectory => _settings.RootDirectory;
-    string LocalTestPackagesPath => Path.Combine(_settings.RootDirectoryParent, "template-package", "Packages");
+    string CurrentPackageName => settings.CurrentPackageName;
+    string ListPublishDirectory => settings.ListPublishDirectory;
+    string PackageListingSourceFilename => settings.PackageListingSourceFilename;
+    string PackageListingSourceFolder => settings.PackageListingSourceFolder;
+    string PackageListingSuffix => settings.PackageListingSuffix;
+    string CurrentListingUrl => settings.CurrentListingUrl;
+    bool IsServerBuild => settings.IsServerBuild;
+    string RootDirectory => settings.RootDirectory;
+    string LocalTestPackagesPath => Path.Combine(settings.RootDirectoryParent, "template-package", "Packages");
     string PackageListingSourcePath => Path.Combine(PackageListingSourceFolder, PackageListingSourceFilename);
 
     GitHubClient _client;
@@ -60,7 +56,7 @@ public class Build
 
             if (!File.Exists(PackageListingSourcePath))
             {
-                var packagePath = Path.Combine(_settings.RootDirectoryParent, "Packages", CurrentPackageName, PackageManifestFilename);
+                var packagePath = Path.Combine(settings.RootDirectoryParent, "Packages", CurrentPackageName, PackageManifestFilename);
                 if (!File.Exists(packagePath))
                 {
                     Log.Error(
@@ -223,7 +219,7 @@ public class Build
             {
                 _client = new(new ProductHeaderValue("VRChat-Package-Manager-Automation"));
                 if (IsServerBuild)
-                    _client.Credentials = new(_settings.GitHubToken);
+                    _client.Credentials = new(settings.GitHubToken);
             }
 
             return _client;
@@ -264,7 +260,7 @@ public class Build
             bannerUrl = "banner.png",
             githubRepos =
             [
-                _settings.Repository
+                settings.Repository
             ]
         };
         return result;
@@ -289,7 +285,7 @@ public class Build
             packageInfos.Add((packageId, package));
         }
 
-        var knownPackages = CollectKnownPackages(listSourceVpmPackages, packages);
+        var knownPackages = Build.CollectKnownPackages(listSourceVpmPackages, packages);
 
         // fetch packages
         var repositories = await Task.WhenAll(packagesByRepository.Select(p =>
@@ -300,7 +296,7 @@ public class Build
             packages.AddRange(manifests);
     }
 
-    HashSet<string> CollectKnownPackages(Dictionary<string, VpmPackageInfo> listSourceVpmPackages,
+    static HashSet<string> CollectKnownPackages(Dictionary<string, VpmPackageInfo> listSourceVpmPackages,
         List<VrcPackageManifest> packages)
     {
         var packageIds = new HashSet<string>();
@@ -343,7 +339,7 @@ public class Build
                 if (!packageInfo.includePrerelease && version.IsPreRelease) continue;
                 // TODO: add option to specify include version range
 
-                Log.Information($"Found {PackageName(manifest)} {manifest.Version}, adding to listing.");
+                Log.Information($"Found {Build.PackageName(manifest)} {manifest.Version}, adding to listing.");
                 result.Add(manifest);
 
                 // if there are unknown dependency packages, warn
@@ -358,7 +354,7 @@ public class Build
         return result;
     }
 
-    string PackageName(VrcPackageManifest manifest) =>
+    static string PackageName(VrcPackageManifest manifest) =>
         string.IsNullOrEmpty(manifest.displayName) ? manifest.name : $"{manifest.name} ({manifest.displayName})";
 
     async Task<List<string>> GetReleaseZipUrlsFromGitHubRepo(string ownerSlashName)
@@ -510,10 +506,7 @@ public class Build
 
     static string GetHashForBytes(byte[] bytes)
     {
-        using var hash = SHA256.Create();
-        return string.Concat(hash
-            .ComputeHash(bytes)
-            .Select(item => item.ToString("x2")));
+        return string.Concat(SHA256.HashData(bytes).Select(item => item.ToString("x2")));
     }
 
     async Task<HttpResponseMessage> GetAuthenticatedResponse(string url)
@@ -523,7 +516,7 @@ public class Build
         requestMessage.Headers.Accept.ParseAdd("application/octet-stream");
         if (IsServerBuild)
             requestMessage.Headers.Authorization =
-                new("Bearer", _settings.GitHubToken);
+                new("Bearer", settings.GitHubToken);
 
         return await Http.SendAsync(requestMessage);
     }
@@ -540,9 +533,9 @@ public class Build
 
     #region Methods wrapped for GitHub / Local Parity
 
-    string GetRepoName() => IsServerBuild ? _settings.RepositoryName : CurrentPackageName;
+    string GetRepoName() => IsServerBuild ? settings.RepositoryName : CurrentPackageName;
 
-    string GetRepoOwner() => IsServerBuild ? _settings.RepositoryOwner : "LocalTestOwner";
+    string GetRepoOwner() => IsServerBuild ? settings.RepositoryOwner : "LocalTestOwner";
 
     #endregion
 }
