@@ -98,7 +98,7 @@ public partial class Build
         {
             var s = zf.GetInputStream(ze);
             ret = new byte[ze.Size];
-            s.Read(ret, 0, ret.Length);
+            s.ReadExactly(ret, 0, ret.Length);
         }
 
         return ret;

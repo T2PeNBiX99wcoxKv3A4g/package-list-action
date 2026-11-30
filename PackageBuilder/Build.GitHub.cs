@@ -27,7 +27,6 @@ public partial class Build
         if (targetRepo == null)
         {
             throw new InvalidOperationException($"Could not get remote repo {owner}/{name}.");
-            return null;
         }
 
         // Go through each release
