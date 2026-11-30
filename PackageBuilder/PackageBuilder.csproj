@@ -17,9 +17,9 @@
         <PackageReference Include="SharpZipLib" Version="1.4.2"/>
     </ItemGroup>
 
-    <!-- Release builds ship as a single ahead-of-time compiled file. Trimming stays partial:
-         the JSON serializer and the GitHub client both resolve members at run time, so only
-         assemblies that opt in are trimmed. -->
+    <!-- Release builds ship as a single ahead-of-time compiled file. Trimming is full: the
+         JSON serializer and the GitHub client resolve members at run time, so the types the
+         serializer maps are kept whole through TrimmerRootAssembly below. -->
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <PublishSingleFile>true</PublishSingleFile>
         <SelfContained>true</SelfContained>
@@ -27,8 +27,15 @@
         <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
         <PublishReadyToRun>true</PublishReadyToRun>
         <PublishTrimmed>true</PublishTrimmed>
-        <TrimMode>partial</TrimMode>
+        <TrimMode>full</TrimMode>
         <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
     </PropertyGroup>
+
+    <!-- Both assemblies hand their types to a reflection based serializer, so the trimmer has to
+         keep them whole: otherwise the JSON properties disappear and the listing comes out empty. -->
+    <ItemGroup>
+        <TrimmerRootAssembly Include="PackageBuilder"/>
+        <TrimmerRootAssembly Include="Octokit"/>
+    </ItemGroup>
 
 </Project>
